@@ -17,46 +17,43 @@ namespace cg = cooperative_groups;
 
 // Forward method for converting the input spherical harmonics
 // coefficients of each Gaussian to a simple RGB color.
+// 此处定义了一个设备函数, __device__是一个修饰符，用于声明在GPU设备上运行的函数或变量
+// glm::vec3 是一个 OpenGL Mathematics (GLM)库的数据类型。glm是命名空间，vec3是一个类，表示一个包含三个浮点数的向量，通常用于表示三维空间中的点或者向量
 __device__ glm::vec3 computeColorFromSH(int idx, int deg, int max_coeffs, const glm::vec3* means, glm::vec3 campos, const float* shs, bool* clamped)
 {
-	// The implementation is loosely based on code for 
-	// "Differentiable Point-Based Radiance Fields for 
-	// Efficient View Synthesis" by Zhang et al. (2022)
-	glm::vec3 pos = means[idx];
-	glm::vec3 dir = pos - campos;
-	dir = dir / glm::length(dir);
+	// idx: 高斯索引号 - 整数, deg: 球谐函数阶数 - 整数, max_coeffs: 球谐函数系数个数 - 整数, 
+	// means: 高斯均值 - glm::vec3*, campos: 相机位置 - glm::vec3, shs: 球谐函数系数 - float, clamped: 是否被截 - bool
 
+	// shs是一个指向float类型的指针，它指向一个包含所有高斯点云的球谐函数系数的数组。
+	// 每个高斯点云的球谐函数系数是一个glm::vec3类型的值，因此在使用时，需要将shs强制转换为glm::vec3类型的指针。
+	// 然后，通过索引idx和最大系数数量max_coeffs，可以找到特定高斯点云的球谐函数系数。
 	glm::vec3* sh = ((glm::vec3*)shs) + idx * max_coeffs;
+	// 初始颜色值，与 view direction 无关。球谐函数的常数系数在头文件 auxiliary.h 中定义
 	glm::vec3 result = SH_C0 * sh[0];
 
 	if (deg > 0)
 	{
-		float x = dir.x;
-		float y = dir.y;
-		float z = dir.z;
-		result = result - SH_C1 * y * sh[1] + SH_C1 * z * sh[2] - SH_C1 * x * sh[3];
+		result = result - SH_C1 * sh[1] + SH_C1 * sh[2] - SH_C1 * sh[3];
 
 		if (deg > 1)
 		{
-			float xx = x * x, yy = y * y, zz = z * z;
-			float xy = x * y, yz = y * z, xz = x * z;
 			result = result +
-				SH_C2[0] * xy * sh[4] +
-				SH_C2[1] * yz * sh[5] +
-				SH_C2[2] * (2.0f * zz - xx - yy) * sh[6] +
-				SH_C2[3] * xz * sh[7] +
-				SH_C2[4] * (xx - yy) * sh[8];
+				SH_C2[0] * sh[4] +
+				SH_C2[1] * sh[5] +
+				SH_C2[2] * sh[6] +
+				SH_C2[3] * sh[7] +
+				SH_C2[4] * sh[8];
 
 			if (deg > 2)
 			{
 				result = result +
-					SH_C3[0] * y * (3.0f * xx - yy) * sh[9] +
-					SH_C3[1] * xy * z * sh[10] +
-					SH_C3[2] * y * (4.0f * zz - xx - yy) * sh[11] +
-					SH_C3[3] * z * (2.0f * zz - 3.0f * xx - 3.0f * yy) * sh[12] +
-					SH_C3[4] * x * (4.0f * zz - xx - yy) * sh[13] +
-					SH_C3[5] * z * (xx - yy) * sh[14] +
-					SH_C3[6] * x * (xx - 3.0f * yy) * sh[15];
+					SH_C3[0] * sh[9] +
+					SH_C3[1] * sh[10] +
+					SH_C3[2] * sh[11] +
+					SH_C3[3] * sh[12] +
+					SH_C3[4] * sh[13] +
+					SH_C3[5] * sh[14] +
+					SH_C3[6] * sh[15];
 			}
 		}
 	}
